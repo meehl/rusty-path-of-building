@@ -86,6 +86,7 @@ impl GraphicsContext {
                 memory_hints: Default::default(),
                 trace: wgpu::Trace::Off,
                 experimental_features: Default::default(),
+                default_queue: wgpu::QueueDescriptor { label: None },
             })
             .await?;
 
@@ -114,7 +115,7 @@ impl GraphicsContext {
                     .iter()
                     .copied()
                     .find(|f| {
-                        !f.is_srgb()
+                        !f.has_srgb_suffix()
                             && !matches!(
                                 f,
                                 wgpu::TextureFormat::Rgba16Float | wgpu::TextureFormat::Rgba32Float
@@ -302,6 +303,7 @@ fn create_blit_texture(
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
 
     let blit_texture_view = blit_texture.create_view(&wgpu::TextureViewDescriptor::default());

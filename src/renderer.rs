@@ -357,6 +357,9 @@ impl Renderer {
                             usage: wgpu::TextureUsages::TEXTURE_BINDING
                                 | wgpu::TextureUsages::COPY_DST,
                             view_formats: &[image.format.add_srgb_suffix()],
+                            texture_binding_view_dimension: Some(
+                                wgpu::TextureViewDimension::D2Array,
+                            ),
                         },
                         image.data_order.into(),
                         &image.bytes,
