@@ -1,14 +1,13 @@
 use crate::{
     args::Game,
     color::Srgba,
-    dpi::{LogicalPoint, LogicalRect},
-    draw_commands::DrawCommand,
-    fonts::{Alignment, FontStyle, Fonts, LayoutJob, LayoutToLogical},
+    dpi::LogicalPoint,
+    draw_commands::{DrawCommand, DrawCommandRecorder},
+    fonts::{Alignment, FontStyle, Fonts, LayoutJob},
     installer::download::{
         DownloadEvent, ExtractionRule, build_client, download_and_extract_tarball,
         download_file_to_disk, fetch_file_contents,
     },
-    renderer::textures::TextureId,
     stage::{StageEvent, StageFrameOutput, StageTransition},
     util::replace_in_matching_lines,
     window::WindowState,
@@ -121,10 +120,10 @@ impl Installer {
     }
 
     fn draw_current_progress(&self) -> Vec<DrawCommand> {
-        let mut draw_commands = Vec::new();
-
         let screen_size = self.window_state.logical_size().cast::<f32>();
-        let pos = LogicalPoint::new(screen_size.width / 2.0, screen_size.height / 2.0);
+
+        let mut recorder = DrawCommandRecorder::default();
+        recorder.set_viewport_from_size(screen_size);
 
         let mut job = LayoutJob::new(
             FontFamily::Single(FontFamilyName::Generic(GenericFamily::SansSerif)),
@@ -137,25 +136,15 @@ impl Installer {
 
         job.append(&self.status, Srgba::WHITE);
 
-        let layout = self
-            .fonts
-            .borrow_mut()
-            .layout(job, self.window_state.scale_factor());
-        for glyph in &layout.glyphs {
-            draw_commands.push(DrawCommand {
-                positions: LayoutToLogical::new(pos.x, pos.y)
-                    .transform_box(&glyph.rect)
-                    .into(),
-                uvs: glyph.uv.into(),
-                color: glyph.color,
-                // font atlas always lives at default texture ID
-                texture_id: TextureId::default(),
-                texture_layer_idx: glyph.layer_idx,
-                clip_rect: LogicalRect::from_size(screen_size),
-            });
-        }
+        let scale_factor = self.window_state.scale_factor();
+        let layout = self.fonts.borrow_mut().layout(job, scale_factor);
 
-        draw_commands
+        let center = LogicalPoint::new(screen_size.width / 2.0, screen_size.height / 2.0);
+        let layout_origin = center + layout.anchor_offset(Alignment::Center);
+        recorder.draw_glyphs(&layout, layout_origin, false, scale_factor);
+
+        let (_, layers) = recorder.finish();
+        layers.values().flatten().copied().collect()
     }
 }
 
