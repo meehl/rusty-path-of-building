@@ -228,7 +228,6 @@ impl Fonts {
         }
 
         let (mut parley_layout, _) = builder.build();
-        parley_layout.break_all_lines(None);
 
         if let Some(alignment) = job.alignment {
             let parley_alignment = match alignment {
@@ -236,8 +235,10 @@ impl Fonts {
                 Alignment::Center => parley::Alignment::Center,
                 Alignment::Max => parley::Alignment::End,
             };
-            parley_layout.align(parley_alignment, parley::AlignmentOptions::default());
+            parley_layout.set_alignment(parley_alignment, parley::AlignmentOptions::default());
         }
+
+        parley_layout.break_all_lines(None);
 
         let mut glyphs = Vec::new();
 
