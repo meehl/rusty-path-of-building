@@ -2,6 +2,8 @@
 
 ## [Unreleased] - ReleaseDate
 
+## [0.3.7] - 2026-12-12
+
 ### Fixed
 
 - Fix build failure when a system-installed AWS-LC library is detected
@@ -275,8 +277,9 @@
 - First release
 
 <!-- next-url -->
+[Unreleased]: https://github.com/meehl/rusty-path-of-building/compare/v0.3.7...HEAD
 
-[Unreleased]: https://github.com/meehl/rusty-path-of-building/compare/v0.3.6...HEAD
+[0.3.7]: https://github.com/meehl/rusty-path-of-building/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/meehl/rusty-path-of-building/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/meehl/rusty-path-of-building/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/meehl/rusty-path-of-building/compare/v0.3.3...v0.3.4
