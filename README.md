@@ -31,7 +31,7 @@ cargo build --release
 #### Build Dependencies
 
 - `LuaJIT` - Required by the `mlua` crate. Alternatively, enable the `vendored-lua` feature to build LuaJIT from source instead of using a system installation.
-- `libcurl` - Required when the `bundled-lua-modules` feature (enabled by default) is used.
+- `libcurl` - Required when the `bundled-luacurl` feature (enabled by default) is used.
 
 ## Runtime Dependencies
 
@@ -42,9 +42,9 @@ Path of Building's Lua code requires the following C libraries:
 - [luasocket](https://github.com/lunarmodules/luasocket)
 - [lzip](https://github.com/PathOfBuildingCommunity/PathOfBuilding-SimpleGraphic/tree/master/libs/LZip)
 
-By default, the `bundled-lua-modules` feature is enabled and registers Rust implementations of these libraries with the Lua runtime. The original C libraries don't need to be installed if this feature is enabled.
+By default, the `bundled-lua-modules` feature is enabled and registers Rust implementations of these libraries with the Lua runtime, so the original C libraries don't need to be installed. Individual libraries can also be bundled selectively via the corresponding `bundled-*` features.
 
-To use the original C libraries instead, disable the feature and make sure Lua can locate them. Please refer to the [Lua documentation](https://www.lua.org/manual/5.1/manual.html#pdf-package.cpath) for details on that.
+To use the original C libraries instead, disable the relevant features and make sure Lua can locate them. Please refer to the [Lua documentation](https://www.lua.org/manual/5.1/manual.html#pdf-package.cpath) for details.
 
 ## Known Issues
 
