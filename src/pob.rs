@@ -2,7 +2,7 @@ use clap::Parser;
 use mlua::{
     AppDataRef, AppDataRefMut, Function, Lua, Result as LuaResult, Table, thread::ThreadStatus,
 };
-use winit::window::Window;
+use winit::{event_loop::EventLoopProxy, window::Window};
 
 use crate::{
     args::Args,
@@ -12,7 +12,7 @@ use crate::{
     input::InputState,
     pob::subscript::{NativeMultiValue, SubscriptEvent, SubscriptManager},
     renderer::textures::TextureManager,
-    stage::{StageEvent, StageFrameOutput, StageTransition},
+    stage::{StageEvent, StageFrameOutput, StageTransition, UserEvent},
     util::{append_lua_package_dir, change_working_directory, load_lua_file},
     window::WindowState,
 };
@@ -94,9 +94,14 @@ impl PathOfBuilding {
         script_dir: &Path,
         fonts: Rc<RefCell<Fonts>>,
         texture_manager: Rc<RefCell<TextureManager>>,
+        wake_proxy: Option<EventLoopProxy<UserEvent>>,
     ) -> anyhow::Result<Self> {
         let ctx = Context::new(script_dir, fonts, texture_manager);
-        let lua = Self::create_lua(ctx, SubscriptManager::default())?;
+        let mut subscript_manager = SubscriptManager::default();
+        if let Some(proxy) = wake_proxy {
+            subscript_manager.set_wake_proxy(proxy);
+        }
+        let lua = Self::create_lua(ctx, subscript_manager)?;
 
         Self::launch(&lua, script_dir)?;
 

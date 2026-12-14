@@ -7,7 +7,7 @@ use crate::{
     installer::Installer,
     pob::PathOfBuilding,
     renderer::{RenderJob, textures::TextureManager},
-    stage::{ActiveStage, StageEvent, StageTransition},
+    stage::{ActiveStage, StageEvent, StageTransition, UserEvent},
 };
 use anyhow::Result;
 use std::sync::Arc;
@@ -15,7 +15,7 @@ use std::{cell::RefCell, path::PathBuf, rc::Rc};
 use winit::{
     application::ApplicationHandler,
     event::{ElementState, MouseScrollDelta, WindowEvent},
-    event_loop::ActiveEventLoop,
+    event_loop::{ActiveEventLoop, EventLoopProxy},
     platform::modifier_supplement::KeyEventExtModifierSupplement,
     window::Window,
 };
@@ -33,10 +33,15 @@ pub struct App {
     game: Game,
     script_dir: PathBuf,
     needs_reconfigure: bool,
+    wake_proxy: Option<EventLoopProxy<UserEvent>>,
 }
 
 impl App {
-    pub fn new(game: Game, custom_script_dir: Option<PathBuf>) -> Result<Self> {
+    pub fn new(
+        game: Game,
+        custom_script_dir: Option<PathBuf>,
+        wake_proxy: Option<EventLoopProxy<UserEvent>>,
+    ) -> Result<Self> {
         let uses_custom_script_dir = custom_script_dir.is_some();
         let script_dir = custom_script_dir.unwrap_or_else(|| game.script_dir());
 
@@ -45,8 +50,12 @@ impl App {
 
         let stage = if uses_custom_script_dir {
             // skip installer if custom script dir is provided. used for local testing.
-            let pob =
-                PathOfBuilding::new(&script_dir, Rc::clone(&fonts), Rc::clone(&texture_manager))?;
+            let pob = PathOfBuilding::new(
+                &script_dir,
+                Rc::clone(&fonts),
+                Rc::clone(&texture_manager),
+                wake_proxy.clone(),
+            )?;
             ActiveStage::Main(pob)
         } else {
             ActiveStage::Startup(Installer::new(game, Rc::clone(&fonts)))
@@ -60,6 +69,7 @@ impl App {
             game,
             script_dir,
             needs_reconfigure: true,
+            wake_proxy,
         })
     }
 
@@ -72,6 +82,7 @@ impl App {
                         &self.script_dir,
                         Rc::clone(&self.fonts),
                         Rc::clone(&self.texture_manager),
+                        self.wake_proxy.clone(),
                     )?);
                     if let Some(gfx) = &self.gfx_context {
                         self.stage.set_window(Arc::clone(&gfx.window));
@@ -161,7 +172,25 @@ impl App {
     }
 }
 
-impl ApplicationHandler<GraphicsContext> for App {
+impl ApplicationHandler<UserEvent> for App {
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, _event: UserEvent) {
+        // Wake events come from subscripts that have work for the main thread.
+        // Run one Lua frame even if the window is hidden and no redraw is scheduled;
+        // draw commands are discarded and the next real redraw renders the new state.
+        if let ActiveStage::Main(_) = self.stage {
+            match self.stage.frame() {
+                Ok(output) => {
+                    if output.request_redraw {
+                        self.request_redraw();
+                    }
+                }
+                Err(err) => log::error!("{err}"),
+            }
+        } else {
+            self.request_redraw();
+        }
+    }
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if let Err(err) = self.create_window(event_loop) {
             log::error!("{err}");

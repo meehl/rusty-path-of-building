@@ -39,9 +39,11 @@ fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     let script_dir = find_nearby_launch_script();
 
-    let mut app = App::new(args.game, script_dir)?;
+    let event_loop = EventLoop::<stage::UserEvent>::with_user_event().build()?;
+    let proxy = event_loop.create_proxy();
 
-    let event_loop = EventLoop::with_user_event().build()?;
+    let mut app = App::new(args.game, script_dir, Some(proxy))?;
+
     event_loop.run_app(&mut app)?;
 
     Ok(())

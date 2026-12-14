@@ -26,6 +26,12 @@ pub enum StageEvent {
     HoverChanged(bool),
 }
 
+/// Events sent from other threads to wake the event loop.
+pub enum UserEvent {
+    /// A subscript has work for the main thread; schedule a frame so it gets processed.
+    Wake,
+}
+
 pub enum StageTransition {
     ToMain,
     ToShutdown,
@@ -71,6 +77,7 @@ impl ActiveStage {
             Self::Main(s) => s.set_window(window),
         }
     }
+
 
     pub fn can_exit(&mut self) -> bool {
         match self {

@@ -1,5 +1,6 @@
 use crate::{
     pob::modules,
+    stage::UserEvent,
     util::{append_lua_package_dir, fix_script_header},
 };
 use anyhow::{Result, anyhow};
@@ -9,6 +10,7 @@ use std::{
     sync::mpsc::{Receiver, Sender, channel},
     thread::JoinHandle,
 };
+use winit::event_loop::EventLoopProxy;
 
 /// A unit of work produced by advancing the running subscripts.
 pub enum SubscriptEvent {
@@ -32,9 +34,15 @@ pub enum SubscriptEvent {
 pub struct SubscriptManager {
     next_id: u64,
     scripts: Vec<Subscript>,
+    /// Used to wake the event loop when a subscript has work for the main thread.
+    wake_proxy: Option<EventLoopProxy<UserEvent>>,
 }
 
 impl SubscriptManager {
+    pub fn set_wake_proxy(&mut self, proxy: EventLoopProxy<UserEvent>) {
+        self.wake_proxy = Some(proxy);
+    }
+
     /// Starts a new subscript running `script_text` on its own thread and returns the id it was
     /// assigned.
     pub fn push(
@@ -55,6 +63,7 @@ impl SubscriptManager {
             nonblocking_calls,
             arguments,
             script_dir,
+            self.wake_proxy.clone(),
         );
         self.scripts.push(subscript);
         id
@@ -134,6 +143,7 @@ impl Subscript {
         nonblocking_calls: Vec<String>,
         arguments: NativeMultiValue,
         script_dir: PathBuf,
+        wake_proxy: Option<EventLoopProxy<UserEvent>>,
     ) -> Self {
         let (call_tx, call_rx) = channel();
 
@@ -152,6 +162,7 @@ impl Subscript {
             // sends back the return values
             for function_name in blocking_calls {
                 let call_tx = call_tx.clone();
+                let wake_proxy = wake_proxy.clone();
                 lua.globals().set(
                     function_name.clone(),
                     lua.create_function(move |_, args: MultiValue| {
@@ -163,6 +174,9 @@ impl Subscript {
                                 reply_tx,
                             })
                             .unwrap();
+                        if let Some(proxy) = &wake_proxy {
+                            let _ = proxy.send_event(UserEvent::Wake);
+                        }
                         let return_values = reply_rx.recv().map_err(|e| anyhow!("{e}"))??;
                         Ok(return_values)
                     })?,
@@ -173,6 +187,7 @@ impl Subscript {
             // forwards the call to the main thread and returns immediately
             for function_name in nonblocking_calls {
                 let call_tx = call_tx.clone();
+                let wake_proxy = wake_proxy.clone();
                 lua.globals().set(
                     function_name.clone(),
                     lua.create_function(move |_, args: MultiValue| {
@@ -182,6 +197,9 @@ impl Subscript {
                                 arguments: args.try_into()?,
                             })
                             .map_err(|e| anyhow!("{e}"))?;
+                        if let Some(proxy) = &wake_proxy {
+                            let _ = proxy.send_event(UserEvent::Wake);
+                        }
                         Ok(())
                     })?,
                 )?;
